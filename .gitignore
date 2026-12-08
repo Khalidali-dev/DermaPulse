@@ -8,10 +8,12 @@ dataset/
 *.zip
 *.tar.gz
 
-# Cache
+# Cache & IDE
 __pycache__/
 *.py[cod]
 .DS_Store
+.vscode/
+tmp_healthy_candidates/
 
 # Temporary checkpoints
 *.ckpt

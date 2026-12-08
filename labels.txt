@@ -22,3 +22,4 @@ Vascular Tumors
 Vasculitis Photos
 Warts Molluscum and other Viral Infections
 non_skin
+normal

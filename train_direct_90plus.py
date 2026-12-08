@@ -9,17 +9,25 @@ from sklearn.utils.class_weight import compute_class_weight
 gpus = tf.config.list_physical_devices('GPU')
 print("GPUs Detected:", gpus)
 
-base_dir = os.path.expanduser("~/ML Projects/dermnet_triage_core/dataset")
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+base_dir = os.path.join(REPO_ROOT, "dataset")
 train_dir = os.path.join(base_dir, "train")
 test_dir = os.path.join(base_dir, "test")
+LABELS_PATH = os.path.join(REPO_ROOT, "labels.txt")
 
 IMG_SIZE = (300, 300)
 BATCH_SIZE = 32
-MODEL_PATH = "best_direct_90plus.keras"
+MODEL_PATH = os.path.join(REPO_ROOT, "best_direct_90plus.keras")
+TFLITE_PATH = os.path.join(REPO_ROOT, "skin_model.tflite")
+
+# Preserve exact class index ordering from labels.txt (25 classes, healthy_skin at index 24)
+with open(LABELS_PATH, "r") as f:
+    expected_class_names = [line.strip() for line in f if line.strip()]
 
 print("\n1. Loading Datasets...")
 train_raw_ds = tf.keras.preprocessing.image_dataset_from_directory(
     train_dir,
+    class_names=expected_class_names,
     image_size=IMG_SIZE,
     batch_size=BATCH_SIZE,
     shuffle=True,
@@ -28,6 +36,7 @@ train_raw_ds = tf.keras.preprocessing.image_dataset_from_directory(
 
 test_raw_ds = tf.keras.preprocessing.image_dataset_from_directory(
     test_dir,
+    class_names=expected_class_names,
     image_size=IMG_SIZE,
     batch_size=BATCH_SIZE,
     shuffle=False
@@ -37,12 +46,8 @@ class_names = train_raw_ds.class_names
 num_classes = len(class_names)
 print(f"Total Classes: {num_classes}")
 
-with open("labels.txt", "w") as f:
-    for name in class_names:
-        f.write(f"{name}\n")
-
 # 2. Automated Class Weighting (Bypasses Frequent-Class Bias)
-print("\nCalculating class weights for 24 classes...")
+print(f"\nCalculating class weights for {num_classes} classes...")
 y_train = []
 for _, labels in train_raw_ds:
     y_train.extend(labels.numpy())
@@ -199,9 +204,8 @@ converter.optimizations = [tf.lite.Optimize.DEFAULT]
 converter.target_spec.supported_types = [tf.float16]
 tflite_model = converter.convert()
 
-with open("dermnet_model_direct90.tflite", "wb") as f:
+with open(TFLITE_PATH, "wb") as f:
     f.write(tflite_model)
-shutil.copyfile("dermnet_model_direct90.tflite", "dermnet_model.tflite")
 
-size_mb = os.path.getsize("dermnet_model.tflite") / (1024 * 1024)
-print(f"\nModel exported successfully: 'dermnet_model.tflite' ({size_mb:.2f} MB)")
+size_mb = os.path.getsize(TFLITE_PATH) / (1024 * 1024)
+print(f"\nModel exported successfully: '{TFLITE_PATH}' ({size_mb:.2f} MB)")
